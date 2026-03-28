@@ -48,7 +48,6 @@ public class ResultResponse {
 
         private int voteCount;
 
-        /** Percentage of total votes this candidate received, rounded to 2 decimal places. */
         private double percentage;
     }
 }
