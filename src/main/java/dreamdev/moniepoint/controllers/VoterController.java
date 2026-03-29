@@ -6,50 +6,77 @@ import dreamdev.moniepoint.dtos.responses.ApiResponse;
 import dreamdev.moniepoint.dtos.responses.LoginResponse;
 import dreamdev.moniepoint.dtos.responses.VoterRegistrationResponse;
 import dreamdev.moniepoint.services.VoterService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 /**
- * Controller layer for all voter-related operations.
+ * REST Controller for all voter-related endpoints.
  *
- * <p>Acts as the bridge between the console UI ({@code Main}) and the
- * {@link VoterService}. It delegates entirely to the service and never
- * contains business logic — keeping the separation of concerns clean.</p>
+ * <p>Delegates entirely to {@link VoterService} — contains zero business logic.
+ * All exceptions are handled centrally by {@code GlobalExceptionHandler}.</p>
+ *
+ * <pre>
+ *   POST  /api/voters/register  → Register a new voter
+ *   POST  /api/voters/login     → Login as a voter
+ *   GET   /api/voters           → Get all registered voters
+ * </pre>
  */
+@RestController
+@RequestMapping("/api/voters")
 public class VoterController {
 
     private final VoterService voterService;
 
+    @Autowired
     public VoterController(VoterService voterService) {
         this.voterService = voterService;
     }
 
     /**
-     * Handles voter registration requests from the console.
+     * POST /api/voters/register
      *
-     * @param request the voter's registration details
-     * @return the service response encapsulated in an {@link ApiResponse}
+     * Request body:
+     * {
+     *   "firstName": "John",
+     *   "lastName": "Doe",
+     *   "email": "john@dreamdev.com",
+     *   "password": "secret123",
+     *   "confirmPassword": "secret123"
+     * }
      */
-    public ApiResponse<VoterRegistrationResponse> registerVoter(VoterRegistrationRequest request) {
-        return voterService.registerVoter(request);
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse<VoterRegistrationResponse>> registerVoter(
+            @RequestBody VoterRegistrationRequest request) {
+
+        ApiResponse<VoterRegistrationResponse> response = voterService.registerVoter(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
-     * Handles voter login requests from the console.
+     * POST /api/voters/login
      *
-     * @param request the voter's login credentials
-     * @return the service response encapsulated in an {@link ApiResponse}
+     * Request body:
+     * {
+     *   "email": "john@dreamdev.com",
+     *   "password": "secret123"
+     * }
      */
-    public ApiResponse<LoginResponse> loginVoter(LoginRequest request) {
-        return voterService.loginVoter(request);
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<LoginResponse>> loginVoter(
+            @RequestBody LoginRequest request) {
+
+        ApiResponse<LoginResponse> response = voterService.loginVoter(request);
+        return ResponseEntity.ok(response);
     }
 
-    /**
-     * Retrieves all registered voters for admin review.
-     *
-     * @return a list of all voters wrapped in an {@link ApiResponse}
-     */
-    public ApiResponse<List<VoterRegistrationResponse>> getAllVoters() {
-        return voterService.getAllVoters();
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<VoterRegistrationResponse>>> getAllVoters() {
+        ApiResponse<List<VoterRegistrationResponse>> response = voterService.getAllVoters();
+        return ResponseEntity.ok(response);
     }
 }

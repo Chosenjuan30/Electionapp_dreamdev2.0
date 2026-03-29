@@ -30,7 +30,7 @@ public class AdminServiceImpl implements AdminService {
      */
     @Override
     public ApiResponse<LoginResponse> loginAdmin(LoginRequest request) {
-        if (!Validator.isNotBlank(request.getIdentifier()) || !Validator.isNotBlank(request.getPassword())) {
+        if (Validator.isNotBlank(request.getIdentifier()) || Validator.isNotBlank(request.getPassword())) {
             throw new ElectionAppException("Username and password are required.");
         }
 

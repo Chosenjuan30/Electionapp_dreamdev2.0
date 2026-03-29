@@ -10,27 +10,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static dreamdev.moniepoint.dtos.responses.VoterRegistrationResponse.*;
-
-/**
- * Central mapping utility that converts domain models to response DTOs.
- *
- * <p>Keeping all mapping logic here ensures the service layer stays clean
- * and transformations remain consistent and testable.</p>
- */
 public final class Mapper {
 
-    /** Utility class — no instances allowed. */
     private Mapper() {}
 
-    /**
-     * Maps a {@link Voter} domain object to a {@link VoterRegistrationResponse}.
-     *
-     * @param voter the saved voter
-     * @return the registration response DTO
-     */
     public static VoterRegistrationResponse toVoterRegistrationResponse(Voter voter) {
-        return builder()
+        return VoterRegistrationResponse.builder()
                 .voterId(voter.getId())
                 .fullName(voter.getFullName())
                 .email(voter.getEmail())
@@ -38,12 +23,6 @@ public final class Mapper {
                 .build();
     }
 
-    /**
-     * Maps a {@link Voter} to a {@link LoginResponse} with role "VOTER".
-     *
-     * @param voter the authenticated voter
-     * @return the login response DTO
-     */
     public static LoginResponse toVoterLoginResponse(Voter voter) {
         return LoginResponse.builder()
                 .userId(voter.getId())
@@ -53,12 +32,6 @@ public final class Mapper {
                 .build();
     }
 
-    /**
-     * Maps an {@link Election} to an {@link ElectionResponse}.
-     *
-     * @param election the election domain object
-     * @return the election response DTO
-     */
     public static ElectionResponse toElectionResponse(Election election) {
         return ElectionResponse.builder()
                 .electionId(election.getId())
@@ -71,16 +44,6 @@ public final class Mapper {
                 .build();
     }
 
-    /**
-     * Maps a {@link Vote}, together with its related voter, candidate, and election,
-     * into a {@link VoteResponse}.
-     *
-     * @param vote      the recorded vote
-     * @param voter     the voter who cast the ballot
-     * @param candidate the candidate who received the vote
-     * @param election  the election in which the vote was cast
-     * @return the vote response DTO
-     */
     public static VoteResponse toVoteResponse(Vote vote, Voter voter,
                                               Candidate candidate, Election election) {
         return VoteResponse.builder()
@@ -92,24 +55,15 @@ public final class Mapper {
                 .build();
     }
 
-    /**
-     * Builds a {@link ResultResponse} for an election, sorting candidates
-     * by vote count in descending order and calculating each candidate's percentage.
-     *
-     * @param election the election to compute results for
-     * @return the fully populated result response DTO
-     */
     public static ResultResponse toResultResponse(Election election) {
         int totalVotes = election.getTotalVotes();
 
-        List<ResultResponse.CandidateResult> results = election.getCandidates()
-                .stream()
+        List<ResultResponse.CandidateResult> results = election.getCandidates().stream()
                 .sorted(Comparator.comparingInt(Candidate::getVoteCount).reversed())
                 .map(candidate -> {
                     double percentage = totalVotes > 0
                             ? Math.round((candidate.getVoteCount() * 100.0 / totalVotes) * 100.0) / 100.0
                             : 0.0;
-
                     return ResultResponse.CandidateResult.builder()
                             .candidateId(candidate.getId())
                             .candidateName(candidate.getFullName())

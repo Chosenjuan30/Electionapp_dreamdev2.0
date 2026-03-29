@@ -12,41 +12,44 @@ import dreamdev.moniepoint.exceptions.*;
 import dreamdev.moniepoint.utils.IdGenerator;
 import dreamdev.moniepoint.utils.Mapper;
 import dreamdev.moniepoint.utils.Validator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Concrete implementation of {@link ElectionService}.
+ * Implementation of {@link ElectionService}.
  *
- * <p>Orchestrates all election lifecycle operations, candidate management,
- * voting enforcement, and results computation.</p>
+ * <p>Orchestrates the full election lifecycle:
+ * creation → candidate registration → opening → voting → closing → results.</p>
  */
+@Service
 public class ElectionServiceImpl implements ElectionService {
 
     private final ElectionRepository electionRepository;
     private final VoterRepository voterRepository;
     private final VoteRepository voteRepository;
 
+    @Autowired
     public ElectionServiceImpl(ElectionRepository electionRepository,
                                VoterRepository voterRepository,
                                VoteRepository voteRepository) {
         this.electionRepository = electionRepository;
-        this.voterRepository = voterRepository;
-        this.voteRepository = voteRepository;
+        this.voterRepository    = voterRepository;
+        this.voteRepository     = voteRepository;
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>Both title and description are required and must be non-blank.</p>
+     * Creates a new election with PENDING status.
+     * Both title and description are required.
      */
     @Override
     public ApiResponse<ElectionResponse> createElection(CreateElectionRequest request) {
-        if (!Validator.isNotBlank(request.getTitle())) {
+        if (Validator.isNotBlank(request.getTitle())) {
             throw new ElectionAppException("Election title is required.");
         }
-        if (!Validator.isNotBlank(request.getDescription())) {
+        if (Validator.isNotBlank(request.getDescription())) {
             throw new ElectionAppException("Election description is required.");
         }
 
@@ -57,29 +60,25 @@ public class ElectionServiceImpl implements ElectionService {
                 .status(ElectionStatus.PENDING)
                 .build();
 
-        Election savedElection = electionRepository.save(election);
-        ElectionResponse response = Mapper.toElectionResponse(savedElection);
+        Election saved = electionRepository.save(election);
 
         return ApiResponse.success(
-                "Election '" + savedElection.getTitle() + "' created successfully.",
-                response
+                "Election '" + saved.getTitle() + "' created successfully.",
+                Mapper.toElectionResponse(saved)
         );
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>Candidates can only be added to elections that are PENDING or ONGOING.
-     * A closed election cannot receive new candidates.</p>
+     * Adds a candidate to an existing election.
+     * Candidates cannot be added to a CLOSED election.
      */
     @Override
-    public ApiResponse<ElectionResponse> addCandidate(AddCandidateRequest request) {
-        Election election = findElectionOrThrow(request.getElectionId());
+    public ApiResponse<ElectionResponse> addCandidate(String electionId, AddCandidateRequest request) {
+        Election election = findElectionOrThrow(electionId);
 
         if (election.isClosed()) {
             throw new ElectionAppException(
-                    "Cannot add candidates to a closed election: '" + election.getTitle() + "'."
-            );
+                    "Cannot add candidates to a closed election: '" + election.getTitle() + "'.");
         }
 
         validateCandidateRequest(request);
@@ -96,17 +95,15 @@ public class ElectionServiceImpl implements ElectionService {
         election.getCandidates().add(candidate);
         electionRepository.save(election);
 
-        ElectionResponse response = Mapper.toElectionResponse(election);
         return ApiResponse.success(
-                "Candidate '" + candidate.getFullName() + "' added to election '" + election.getTitle() + "'.",
-                response
+                "Candidate '" + candidate.getFullName() + "' added successfully.",
+                Mapper.toElectionResponse(election)
         );
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>An election must have at least one candidate before it can be opened.</p>
+     * Opens a PENDING election for voting.
+     * The election must have at least one candidate before it can be opened.
      */
     @Override
     public ApiResponse<ElectionResponse> openElection(String electionId) {
@@ -114,29 +111,24 @@ public class ElectionServiceImpl implements ElectionService {
 
         if (election.getStatus() != ElectionStatus.PENDING) {
             throw new ElectionAppException(
-                    "Only PENDING elections can be opened. Current status: " + election.getStatus() + "."
-            );
+                    "Only PENDING elections can be opened. Current status: " + election.getStatus() + ".");
         }
         if (election.getCandidates().isEmpty()) {
             throw new ElectionAppException(
-                    "Election '" + election.getTitle() + "' must have at least one candidate before it can be opened."
-            );
+                    "Election '" + election.getTitle() + "' must have at least one candidate before opening.");
         }
 
         election.setStatus(ElectionStatus.ONGOING);
         electionRepository.save(election);
 
-        ElectionResponse response = Mapper.toElectionResponse(election);
         return ApiResponse.success(
-                "Election '" + election.getTitle() + "' is now OPEN. Voters can begin casting their ballots.",
-                response
+                "Election '" + election.getTitle() + "' is now OPEN. Voters can cast their ballots.",
+                Mapper.toElectionResponse(election)
         );
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>Only ONGOING elections can be closed.</p>
+     * Closes an ONGOING election. No further votes can be cast after closing.
      */
     @Override
     public ApiResponse<ElectionResponse> closeElection(String electionId) {
@@ -144,30 +136,25 @@ public class ElectionServiceImpl implements ElectionService {
 
         if (election.getStatus() != ElectionStatus.ONGOING) {
             throw new ElectionAppException(
-                    "Only ONGOING elections can be closed. Current status: " + election.getStatus() + "."
-            );
+                    "Only ONGOING elections can be closed. Current status: " + election.getStatus() + ".");
         }
 
         election.setStatus(ElectionStatus.CLOSED);
         electionRepository.save(election);
 
-        ElectionResponse response = Mapper.toElectionResponse(election);
         return ApiResponse.success(
-                "Election '" + election.getTitle() + "' is now CLOSED. No further votes will be accepted.",
-                response
+                "Election '" + election.getTitle() + "' is now CLOSED.",
+                Mapper.toElectionResponse(election)
         );
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>Voting rules enforced:
-     * <ol>
-     *   <li>The election must be ONGOING</li>
-     *   <li>The voter must exist</li>
-     *   <li>The voter must not have already voted in this election</li>
-     *   <li>The candidate must belong to this election</li>
-     * </ol>
+     * Casts a vote for a candidate in an open election.
+     * Enforces:
+     * - Election must be ONGOING
+     * - Voter must exist
+     * - Voter must not have already voted in this election
+     * - Candidate must belong to this election
      */
     @Override
     public ApiResponse<VoteResponse> castVote(VoteRequest request) {
@@ -180,13 +167,11 @@ public class ElectionServiceImpl implements ElectionService {
         Voter voter = voterRepository.findById(request.getVoterId())
                 .orElseThrow(() -> new VoterNotFoundException(request.getVoterId()));
 
-        boolean alreadyVoted = voteRepository.hasVoterVotedInElection(voter.getId(), election.getId());
-        if (alreadyVoted) {
+        if (voteRepository.hasVoterVotedInElection(voter.getId(), election.getId())) {
             throw new VoterAlreadyVotedException(voter.getFullName(), election.getTitle());
         }
 
-        Candidate candidate = election.getCandidates()
-                .stream()
+        Candidate candidate = election.getCandidates().stream()
                 .filter(c -> c.getId().equals(request.getCandidateId()))
                 .findFirst()
                 .orElseThrow(() -> new CandidateNotFoundException(request.getCandidateId()));
@@ -207,51 +192,49 @@ public class ElectionServiceImpl implements ElectionService {
         voter.setHasVoted(true);
         voterRepository.save(voter);
 
-        VoteResponse response = Mapper.toVoteResponse(vote, voter, candidate, election);
         return ApiResponse.success(
                 "Vote cast successfully! You voted for " + candidate.getFullName() + ".",
-                response
+                Mapper.toVoteResponse(vote, voter, candidate, election)
         );
     }
 
-    /** {@inheritDoc} */
+
     @Override
     public ApiResponse<ResultResponse> getElectionResults(String electionId) {
         Election election = findElectionOrThrow(electionId);
 
         if (election.getStatus() == ElectionStatus.PENDING) {
             throw new ElectionAppException(
-                    "Results are not available yet. The election '" + election.getTitle() + "' has not started."
-            );
+                    "Results are not available yet. Election '" + election.getTitle() + "' has not started.");
         }
 
-        ResultResponse results = Mapper.toResultResponse(election);
-        String statusLabel = election.isClosed() ? "Final" : "Live";
+        String label = election.isClosed() ? "Final" : "Live";
+
         return ApiResponse.success(
-                statusLabel + " results for election: '" + election.getTitle() + "'.",
-                results
+                label + " results for: '" + election.getTitle() + "'.",
+                Mapper.toResultResponse(election)
         );
     }
 
-    /** {@inheritDoc} */
+
     @Override
     public ApiResponse<List<ElectionResponse>> getAllElections() {
-        List<ElectionResponse> elections = electionRepository.findAll()
-                .stream()
+        List<ElectionResponse> elections = electionRepository.findAll().stream()
                 .map(Mapper::toElectionResponse)
                 .collect(Collectors.toList());
 
         return ApiResponse.success("Retrieved " + elections.size() + " election(s).", elections);
     }
 
-    /** {@inheritDoc} */
+
     @Override
     public ApiResponse<ElectionResponse> getElectionById(String electionId) {
-        Election election = findElectionOrThrow(electionId);
-        return ApiResponse.success("Election details retrieved.", Mapper.toElectionResponse(election));
+        return ApiResponse.success(
+                "Election retrieved.",
+                Mapper.toElectionResponse(findElectionOrThrow(electionId))
+        );
     }
 
-    // ─────────────────────────────────── Private Helpers ────────────────────────────────────
 
     private Election findElectionOrThrow(String electionId) {
         return electionRepository.findById(electionId)
@@ -259,20 +242,10 @@ public class ElectionServiceImpl implements ElectionService {
     }
 
     private void validateCandidateRequest(AddCandidateRequest request) {
-        if (!Validator.isNotBlank(request.getFirstName())) {
-            throw new ElectionAppException("Candidate first name is required.");
-        }
-        if (!Validator.isNotBlank(request.getLastName())) {
-            throw new ElectionAppException("Candidate last name is required.");
-        }
-        if (!Validator.isNotBlank(request.getParty())) {
-            throw new ElectionAppException("Candidate party is required.");
-        }
-        if (!Validator.isNotBlank(request.getPosition())) {
-            throw new ElectionAppException("Candidate position is required.");
-        }
-        if (!Validator.isNotBlank(request.getManifesto())) {
-            throw new ElectionAppException("Candidate manifesto is required.");
-        }
+        if (Validator.isNotBlank(request.getFirstName())) throw new ElectionAppException("Candidate first name is required.");
+        if (Validator.isNotBlank(request.getLastName()))  throw new ElectionAppException("Candidate last name is required.");
+        if (Validator.isNotBlank(request.getParty()))     throw new ElectionAppException("Candidate party is required.");
+        if (Validator.isNotBlank(request.getPosition()))  throw new ElectionAppException("Candidate position is required.");
+        if (Validator.isNotBlank(request.getManifesto())) throw new ElectionAppException("Candidate manifesto is required.");
     }
 }

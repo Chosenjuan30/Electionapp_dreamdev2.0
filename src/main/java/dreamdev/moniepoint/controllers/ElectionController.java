@@ -5,99 +5,157 @@ import dreamdev.moniepoint.dtos.requests.CreateElectionRequest;
 import dreamdev.moniepoint.dtos.requests.VoteRequest;
 import dreamdev.moniepoint.dtos.responses.*;
 import dreamdev.moniepoint.services.ElectionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 /**
- * Controller layer for all election and voting operations.
+ * REST Controller for all election management and voting endpoints.
  *
- * <p>Delegates entirely to {@link ElectionService}, maintaining a strict
- * separation between the console UI and business logic.</p>
+ * <p>Delegates entirely to {@link ElectionService} — contains zero business logic.
+ * All exceptions are handled centrally by {@code GlobalExceptionHandler}.</p>
+ *
+ * <pre>
+ *   POST  /api/elections                       → Create a new election
+ *   GET   /api/elections                       → Get all elections
+ *   GET   /api/elections/{id}                  → Get a single election
+ *   POST  /api/elections/{id}/candidates       → Add a candidate to an election
+ *   PUT   /api/elections/{id}/open             → Open election for voting
+ *   PUT   /api/elections/{id}/close            → Close election
+ *   POST  /api/elections/vote                  → Cast a vote
+ *   GET   /api/elections/{id}/results          → View election results
+ * </pre>
  */
+@RestController
+@RequestMapping("/api/elections")
 public class ElectionController {
 
     private final ElectionService electionService;
 
+    @Autowired
     public ElectionController(ElectionService electionService) {
         this.electionService = electionService;
     }
 
     /**
-     * Handles election creation (Admin only).
+     * POST /api/elections
      *
-     * @param request the election details
-     * @return the created election wrapped in an {@link ApiResponse}
+     * Request body:
+     * {
+     *   "title": "Dreamdev Lead Election 2024",
+     *   "description": "Vote for the next Dreamdev lead."
+     * }
      */
-    public ApiResponse<ElectionResponse> createElection(CreateElectionRequest request) {
-        return electionService.createElection(request);
+    @PostMapping
+    public ResponseEntity<ApiResponse<ElectionResponse>> createElection(
+            @RequestBody CreateElectionRequest request) {
+
+        ApiResponse<ElectionResponse> response = electionService.createElection(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
-     * Handles adding a candidate to an election (Admin only).
+     * GET /api/elections
      *
-     * @param request the candidate details
-     * @return the updated election wrapped in an {@link ApiResponse}
+     * Returns all elections regardless of status.
      */
-    public ApiResponse<ElectionResponse> addCandidate(AddCandidateRequest request) {
-        return electionService.addCandidate(request);
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<ElectionResponse>>> getAllElections() {
+        ApiResponse<List<ElectionResponse>> response = electionService.getAllElections();
+        return ResponseEntity.ok(response);
     }
 
     /**
-     * Opens an election for voting (Admin only).
+     * GET /api/elections/{id}
      *
-     * @param electionId the election to open
-     * @return the updated election wrapped in an {@link ApiResponse}
+     * Returns a single election by its unique ID.
      */
-    public ApiResponse<ElectionResponse> openElection(String electionId) {
-        return electionService.openElection(electionId);
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<ElectionResponse>> getElectionById(
+            @PathVariable String id) {
+
+        ApiResponse<ElectionResponse> response = electionService.getElectionById(id);
+        return ResponseEntity.ok(response);
     }
 
     /**
-     * Closes an election (Admin only).
+     * POST /api/elections/{id}/candidates
      *
-     * @param electionId the election to close
-     * @return the updated election wrapped in an {@link ApiResponse}
+     * Request body:
+     * {
+     *   "firstName": "Tunde",
+     *   "lastName": "Bakare",
+     *   "party": "Dreamdev Party",
+     *   "position": "Lead Developer",
+     *   "manifesto": "I will write clean code always."
+     * }
      */
-    public ApiResponse<ElectionResponse> closeElection(String electionId) {
-        return electionService.closeElection(electionId);
+    @PostMapping("/{id}/candidates")
+    public ResponseEntity<ApiResponse<ElectionResponse>> addCandidate(
+            @PathVariable String id,
+            @RequestBody AddCandidateRequest request) {
+
+        ApiResponse<ElectionResponse> response = electionService.addCandidate(id, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
-     * Handles a voter casting their ballot.
+     * PUT /api/elections/{id}/open
      *
-     * @param request the vote details
-     * @return the vote confirmation wrapped in an {@link ApiResponse}
+     * Opens the election for voting. No request body needed.
      */
-    public ApiResponse<VoteResponse> castVote(VoteRequest request) {
-        return electionService.castVote(request);
+    @PutMapping("/{id}/open")
+    public ResponseEntity<ApiResponse<ElectionResponse>> openElection(
+            @PathVariable String id) {
+
+        ApiResponse<ElectionResponse> response = electionService.openElection(id);
+        return ResponseEntity.ok(response);
     }
 
     /**
-     * Retrieves live or final results for an election.
+     * PUT /api/elections/{id}/close
      *
-     * @param electionId the election to fetch results for
-     * @return ranked results wrapped in an {@link ApiResponse}
+     * Closes the election. No request body needed.
      */
-    public ApiResponse<ResultResponse> getElectionResults(String electionId) {
-        return electionService.getElectionResults(electionId);
+    @PutMapping("/{id}/close")
+    public ResponseEntity<ApiResponse<ElectionResponse>> closeElection(
+            @PathVariable String id) {
+
+        ApiResponse<ElectionResponse> response = electionService.closeElection(id);
+        return ResponseEntity.ok(response);
     }
 
     /**
-     * Retrieves all elections.
+     * POST /api/elections/vote
      *
-     * @return list of all elections wrapped in an {@link ApiResponse}
+     * Request body:
+     * {
+     *   "voterId": "voter-uuid-here",
+     *   "candidateId": "candidate-uuid-here",
+     *   "electionId": "election-uuid-here"
+     * }
      */
-    public ApiResponse<List<ElectionResponse>> getAllElections() {
-        return electionService.getAllElections();
+    @PostMapping("/vote")
+    public ResponseEntity<ApiResponse<VoteResponse>> castVote(
+            @RequestBody VoteRequest request) {
+
+        ApiResponse<VoteResponse> response = electionService.castVote(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
-     * Retrieves a single election by ID.
+     * GET /api/elections/{id}/results
      *
-     * @param electionId the election ID
-     * @return the election details wrapped in an {@link ApiResponse}
+     * Returns ranked results. Available for ONGOING and CLOSED elections only.
      */
-    public ApiResponse<ElectionResponse> getElectionById(String electionId) {
-        return electionService.getElectionById(electionId);
+    @GetMapping("/{id}/results")
+    public ResponseEntity<ApiResponse<ResultResponse>> getElectionResults(
+            @PathVariable String id) {
+
+        ApiResponse<ResultResponse> response = electionService.getElectionResults(id);
+        return ResponseEntity.ok(response);
     }
 }

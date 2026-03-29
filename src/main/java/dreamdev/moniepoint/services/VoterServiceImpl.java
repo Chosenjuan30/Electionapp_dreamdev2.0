@@ -12,36 +12,29 @@ import dreamdev.moniepoint.utils.IdGenerator;
 import dreamdev.moniepoint.utils.Mapper;
 import dreamdev.moniepoint.utils.Validator;
 import org.mindrot.jbcrypt.BCrypt;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Concrete implementation of {@link VoterService}.
+ * Implementation of {@link VoterService}.
  *
- * <p>Handles all voter-related business logic including validation,
- * password hashing, duplicate detection, and authentication.</p>
+ * <p>Handles voter registration, authentication, and retrieval.
+ * Passwords are hashed with BCrypt before storage — never stored in plain text.</p>
  */
+@Service
 public class VoterServiceImpl implements VoterService {
 
     private final VoterRepository voterRepository;
 
+    @Autowired
     public VoterServiceImpl(VoterRepository voterRepository) {
         this.voterRepository = voterRepository;
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>Validation order:
-     * <ol>
-     *   <li>All fields must be non-blank</li>
-     *   <li>Email must be well-formed</li>
-     *   <li>Password must meet minimum length</li>
-     *   <li>Password and confirm-password must match</li>
-     *   <li>Email must not already be registered</li>
-     * </ol>
-     */
+
     @Override
     public ApiResponse<VoterRegistrationResponse> registerVoter(VoterRegistrationRequest request) {
         validateRegistrationRequest(request);
@@ -62,34 +55,36 @@ public class VoterServiceImpl implements VoterService {
 
         Voter savedVoter = voterRepository.save(voter);
 
-        VoterRegistrationResponse response = Mapper.toVoterRegistrationResponse(savedVoter);
-        return ApiResponse.success("Registration successful. Welcome to Dreamdev Election, " + savedVoter.getFirstName() + "!", response);
+        return ApiResponse.success(
+                "Registration successful. Welcome, " + savedVoter.getFirstName() + "!",
+                Mapper.toVoterRegistrationResponse(savedVoter)
+        );
     }
 
     /**
-     * {@inheritDoc}
-     *
-     * <p>Uses BCrypt's constant-time comparison to defend against timing attacks.</p>
+     * Authenticates a voter using their email and password.
+     * Uses BCrypt constant-time comparison to prevent timing attacks.
      */
     @Override
     public ApiResponse<LoginResponse> loginVoter(LoginRequest request) {
-        if (!Validator.isNotBlank(request.getIdentifier()) || !Validator.isNotBlank(request.getPassword())) {
+        if (Validator.isNotBlank(request.getEmail()) || Validator.isNotBlank(request.getPassword())) {
             throw new ElectionAppException("Email and password are required.");
         }
 
-        Voter voter = voterRepository.findByEmail(request.getIdentifier().trim().toLowerCase())
+        Voter voter = voterRepository.findByEmail(request.getEmail().trim().toLowerCase())
                 .orElseThrow(InvalidLoginDetailsException::new);
 
-        boolean passwordMatches = BCrypt.checkpw(request.getPassword(), voter.getPassword());
-        if (!passwordMatches) {
+        if (!BCrypt.checkpw(request.getPassword(), voter.getPassword())) {
             throw new InvalidLoginDetailsException();
         }
 
-        LoginResponse response = Mapper.toVoterLoginResponse(voter);
-        return ApiResponse.success("Login successful. Welcome back, " + voter.getFirstName() + "!", response);
+        return ApiResponse.success(
+                "Login successful. Welcome back, " + voter.getFirstName() + "!",
+                Mapper.toVoterLoginResponse(voter)
+        );
     }
 
-    /** {@inheritDoc} */
+
     @Override
     public ApiResponse<List<VoterRegistrationResponse>> getAllVoters() {
         List<VoterRegistrationResponse> voters = voterRepository.findAll()
@@ -100,13 +95,12 @@ public class VoterServiceImpl implements VoterService {
         return ApiResponse.success("Retrieved " + voters.size() + " registered voter(s).", voters);
     }
 
-    // ─────────────────────────────────── Private Helpers ────────────────────────────────────
 
     private void validateRegistrationRequest(VoterRegistrationRequest request) {
-        if (!Validator.isNotBlank(request.getFirstName())) {
+        if (Validator.isNotBlank(request.getFirstName())) {
             throw new ElectionAppException("First name is required.");
         }
-        if (!Validator.isNotBlank(request.getLastName())) {
+        if (Validator.isNotBlank(request.getLastName())) {
             throw new ElectionAppException("Last name is required.");
         }
         if (!Validator.isValidEmail(request.getEmail())) {

@@ -1,26 +1,16 @@
 package dreamdev.moniepoint.dtos.requests;
 
-import jdk.jfr.DataAmount;
-import lombok.*;
-import org.mindrot.jbcrypt.BCrypt;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-/**
- * Data Transfer Object for login attempts (voters and admin).
- */
-@DataAmount
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class LoginRequest {
-
-
-    @Getter
-    private String identifier;
-
-
+    private String email;
     private String password;
 
-    public String getPassword() {
-        return  BCrypt.hashpw(password, BCrypt.gensalt());
+    public String getIdentifier() {
+        return email;
     }
 }

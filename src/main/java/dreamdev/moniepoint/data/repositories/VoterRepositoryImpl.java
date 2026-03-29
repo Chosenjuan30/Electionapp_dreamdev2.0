@@ -1,13 +1,11 @@
 package dreamdev.moniepoint.data.repositories;
 
 import dreamdev.moniepoint.data.models.Voter;
+import org.springframework.stereotype.Repository;
 
 import java.util.*;
 
-/**
- * In-memory implementation of {@link VoterRepository}.
- * Uses a {@link HashMap} keyed by voter ID for O(1) lookups.
- */
+@Repository
 public class VoterRepositoryImpl implements VoterRepository {
 
     private final Map<String, Voter> store = new HashMap<>();
@@ -25,17 +23,15 @@ public class VoterRepositoryImpl implements VoterRepository {
 
     @Override
     public Optional<Voter> findByEmail(String email) {
-        return store.values()
-                .stream()
-                .filter(voter -> voter.getEmail().equalsIgnoreCase(email))
+        return store.values().stream()
+                .filter(v -> v.getEmail().equalsIgnoreCase(email))
                 .findFirst();
     }
 
     @Override
     public boolean existsByEmail(String email) {
-        return store.values()
-                .stream()
-                .anyMatch(voter -> voter.getEmail().equalsIgnoreCase(email));
+        return store.values().stream()
+                .anyMatch(v -> v.getEmail().equalsIgnoreCase(email));
     }
 
     @Override

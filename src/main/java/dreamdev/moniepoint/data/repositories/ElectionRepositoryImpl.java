@@ -2,13 +2,12 @@ package dreamdev.moniepoint.data.repositories;
 
 import dreamdev.moniepoint.data.models.Election;
 import dreamdev.moniepoint.data.models.ElectionStatus;
+import org.springframework.stereotype.Repository;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * In-memory implementation of {@link ElectionRepository}.
- */
+@Repository
 public class ElectionRepositoryImpl implements ElectionRepository {
 
     private final Map<String, Election> store = new HashMap<>();
@@ -31,9 +30,8 @@ public class ElectionRepositoryImpl implements ElectionRepository {
 
     @Override
     public List<Election> findByStatus(ElectionStatus status) {
-        return store.values()
-                .stream()
-                .filter(election -> election.getStatus() == status)
+        return store.values().stream()
+                .filter(e -> e.getStatus() == status)
                 .collect(Collectors.toList());
     }
 
